@@ -28,8 +28,8 @@ def inside_criterion(pts):
     Modify this function according to the chart you are using.
 
     For rectangle with sides [0, a] x [0, b], you can do:
-    x_ok = (X > 0) & (X < a)
-    y_ok = (Y > 0) & (Y < b)
+    x_ok = (X >= 0) & (X <= a)
+    y_ok = (Y >= 0) & (Y <= b)
     return x_ok & y_ok
 
     For circle of radius r, you can do:
@@ -41,9 +41,9 @@ def inside_criterion(pts):
     
     # Example for rectangular chart:
     a, b = 2*torch.pi, 2*torch.pi
-    x_ok = (X > 0) & (X < a)
-    y_ok = (Y > 0) & (Y < b)
-    return x_ok & y_ok
+    x_ok = (X >= 0) & (X <= a)
+    y_ok = (Y >= 0) & (Y <= b)
+    return (x_ok & y_ok)
 
 def immersion(pts):
     """
@@ -69,62 +69,65 @@ def immersion(pts):
     z = r * sin(y/r)
     return torch.stack((x, y, z), dim=-1)
     """
-    X, Y = pts[..., 0], pts[..., 1]
+    x, y = pts[..., 0], pts[..., 1]
     
     # Example for torus immersion:
     a, c = 1.0, 4.0  # Torus parameters
 
-    X = (c + a * torch.cos(Y)) * torch.cos(X)
-    Y = (c + a * torch.cos(Y)) * torch.sin(X)
-    Z = a * torch.sin(Y)
+    X = (c + a * torch.cos(y)) * torch.cos(x)
+    Y = (c + a * torch.cos(y)) * torch.sin(x)
+    Z = a * torch.sin(y)
     return torch.stack(
         [X, Y, Z],
         dim=-1,
     ).to(device)
 
-# Check if the directory exists, if not, create it
-path = f'{surface}/{process}/'
-os.makedirs(path, exist_ok=True)
-import os
-if os.path.exists(path):
-    print(f'{path} exists. Saving...')
-else:
-    print(f'Created directory {path}.')
+if __name__ == "__main__":
+    from src.vectorized_stochastic_processes_on_manifolds.random_generators import generate
+    
+    # Check if the directory exists, if not, create it
+    path = f'{surface}/{process}/'
+    os.makedirs(path, exist_ok=True)
+    import os
+    if os.path.exists(path):
+        print(f'{path} exists. Saving...')
+    else:
+        print(f'Created directory {path}.')
 
 
 
-n_steps = 2 # How many time steps do you want? (Sequence Length)
-batch_size = 16 # How many sample paths do you want? (Batch Size)
+    n_steps = 20 # How many time steps do you want? (Sequence Length)
+    batch_size = 4 # How many sample paths do you want? (Batch Size)
 
-v_scale = 0.1 # Scale parameter for velocities
-noise_scale = 0.01 # Scale parameter for noise in AR(1) process
+    v_scale = 0.1 # Scale parameter for velocities
+    noise_scale = 0.01 # Scale parameter for noise in AR(1) process
 
-# Precision parameters for ODE solvers
-rtol = 1e-4 # Relative tolerance
-atol = rtol/100 # Absolute tolerance
-
-
-# Pick initial point
-initial_points = torch.rand((batch_size,2), dtype=torch.float64)*2*torch.pi
-
-from random_generators import generate
-velocities, positions = generate(process=process,
-                                initial_points=initial_points,
-                                inside_criterion=inside_criterion,
-                                immersion=immersion,
-                                batch_size=batch_size,
-                                n_steps=n_steps,
-                                v_scale=v_scale,
-                                noise_scale=noise_scale,
-                                rtol=rtol,
-                                atol=atol
-                                )
-  
+    # Precision parameters for ODE solvers
+    rtol = 1e-7 # Relative tolerance
+    atol = rtol/100 # Absolute tolerance
 
 
-torch.save(initial_points, f'{path}/initial_points.pt')
-torch.save(velocities, f'{path}/velocities.pt')
-torch.save(positions, f'{path}/positions.pt')
+    # Pick initial point
+    initial_points = torch.rand((batch_size,2), dtype=torch.float64)*2*torch.pi
 
-initial_points_loaded = torch.load(f'{path}/initial_points.pt')
-print(f"initial_points.shape:{initial_points_loaded.shape}")
+
+    velocities, positions = generate(process=process,
+                                    initial_points=initial_points,
+                                    inside_criterion=inside_criterion,
+                                    immersion=immersion,
+                                    batch_size=batch_size,
+                                    n_steps=n_steps,
+                                    v_scale=v_scale,
+                                    noise_scale=noise_scale,
+                                    rtol=rtol,
+                                    atol=atol
+                                    )
+    
+
+
+    torch.save(initial_points, f'{path}/initial_points.pt')
+    torch.save(velocities, f'{path}/velocities.pt')
+    torch.save(positions, f'{path}/positions.pt')
+
+    initial_points_loaded = torch.load(f'{path}/initial_points.pt')
+    print(f"initial_points.shape:{initial_points_loaded.shape}")
